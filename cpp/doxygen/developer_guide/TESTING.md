@@ -422,12 +422,12 @@ auto upstream = cudf::get_current_device_resource_ref();
 auto output_mr = rmm::mr::statistics_resource_adaptor(upstream);
 auto temporary_mr = rmm::mr::statistics_resource_adaptor(upstream);
 auto resources = cudf::memory_resources{output_mr, temporary_mr};
+auto stream = cudf::test::get_default_stream();
 
-cudf::test::fixed_width_column_wrapper<int32_t> expected({1, 2, 3}, resources);
-cudf::test::fixed_width_column_wrapper<int32_t> actual({1, 2, 3}, resources);
+cudf::test::fixed_width_column_wrapper<int32_t> expected({1, 2, 3}, stream, resources);
+cudf::test::fixed_width_column_wrapper<int32_t> actual({1, 2, 3}, stream, resources);
 
-CUDF_TEST_EXPECT_COLUMNS_EQUAL(
-  expected, actual, cudf::test::debug_output_level::FIRST_ERROR, resources);
+CUDF_TEST_EXPECT_COLUMNS_EQUAL(expected, actual, stream, resources);
 ```
 
 Utilities that adopt existing child columns preserve those children's resource provenance; the output resource applies only to allocations the utility creates for the returned object. Comparison, host-conversion, and debug utilities return no device-owned memory, so they use only the temporary resource. Metadata-only utilities that do not touch device memory do not accept resources.
