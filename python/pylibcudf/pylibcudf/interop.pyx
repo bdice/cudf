@@ -16,6 +16,7 @@ from pylibcudf.libcudf.interop cimport (
     from_dlpack as cpp_from_dlpack,
     to_dlpack as cpp_to_dlpack,
 )
+from pylibcudf.exception_handler cimport libcudf_exception_handler
 from pylibcudf.libcudf.table.table cimport table
 from pylibcudf.libcudf.table.table_view cimport table_view
 
@@ -60,13 +61,21 @@ cdef extern from * nogil:
 
     void pylibcudf_dlpack_keep_alive(DLManagedTensor* tensor, PyObject* owner)
     {
+      pylibcudf_dlpack_owner_context* context = nullptr;
+      try {
+        context = new pylibcudf_dlpack_owner_context{tensor->manager_ctx, tensor->deleter, owner};
+      } catch (...) {
+        tensor->deleter(tensor);
+        throw;
+      }
       Py_INCREF(owner);
-      tensor->manager_ctx =
-        new pylibcudf_dlpack_owner_context{tensor->manager_ctx, tensor->deleter, owner};
-      tensor->deleter = &pylibcudf_dlpack_owner_deleter;
+      tensor->manager_ctx = context;
+      tensor->deleter     = &pylibcudf_dlpack_owner_deleter;
     }
     """
-    void pylibcudf_dlpack_keep_alive(DLManagedTensor* tensor, PyObject* owner) noexcept
+    void pylibcudf_dlpack_keep_alive(
+        DLManagedTensor* tensor, PyObject* owner
+    ) except +libcudf_exception_handler
 
 
 __all__ = [
@@ -165,11 +174,16 @@ cpdef object to_dlpack(Table input, object stream: CudaStreamLike | None = None,
     if dlpack_tensor is not NULL:
         pylibcudf_dlpack_keep_alive(dlpack_tensor, <PyObject*>mr)
 
-    return PyCapsule_New(
-        dlpack_tensor,
-        "dltensor",
-        dlmanaged_tensor_pycapsule_deleter
-    )
+    try:
+        return PyCapsule_New(
+            dlpack_tensor,
+            "dltensor",
+            dlmanaged_tensor_pycapsule_deleter
+        )
+    except BaseException:
+        if dlpack_tensor is not NULL:
+            dlpack_tensor.deleter(dlpack_tensor)
+        raise
 
 
 cdef void dlmanaged_tensor_pycapsule_deleter(object pycap_obj) noexcept:
