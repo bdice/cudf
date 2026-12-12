@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+from pylibcudf.exception_handler cimport libcudf_exception_handler
 from rmm.librmm.memory_resource cimport device_async_resource_ref
 
 
@@ -48,5 +49,5 @@ cdef extern from * nogil:
             device_async_resource_ref output_mr,
             device_async_resource_ref temporary_mr,
         ) noexcept
-        device_async_resource_ref get_output_mr() except +
-        device_async_resource_ref get_temporary_mr() except +
+        device_async_resource_ref get_output_mr() except +libcudf_exception_handler
+        device_async_resource_ref get_temporary_mr() except +libcudf_exception_handler
