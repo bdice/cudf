@@ -700,12 +700,18 @@ cudf::detail::copy_if(
 Device [memory resources](#memory-resources) are used in libcudf to abstract and control
 how device memory is allocated.
 
-### Output Memory
+### Output and Temporary Memory
 
-Any libcudf API that allocates memory returned to its caller accepts `cudf::memory_resources` as its
-final parameter. A public API defaults this parameter to `cudf::get_current_device_resource_ref()`;
-the corresponding detail API has the same parameter without a default. Every allocation owned by a
-returned column, table, scalar, buffer, or other object uses `resources.get_output_mr()`.
+Any libcudf API that allocates device memory accepts `cudf::memory_resources` as its final
+parameter. A public API defaults this parameter to `cudf::get_current_device_resource_ref()`;
+the corresponding detail API has the same parameter without a default.
+
+Every allocation owned by a returned column, table, scalar, buffer, or other object uses
+`resources.get_output_mr()`. Memory released before an API returns uses
+`resources.get_temporary_mr()`. This includes scratch buffers, device-view metadata, device scalars,
+Thrust algorithm storage, and the output of a nested API call that the outer API consumes as an
+intermediate. Code names the appropriate accessor explicitly instead of consulting
+`cudf::get_current_device_resource_ref()`.
 
 ```c++
 // The returned column contains newly allocated device memory,
@@ -719,13 +725,6 @@ std::unique_ptr<column> returns_output_memory(
 // therefore a memory_resources parameter is unnecessary.
 void does_not_allocate_device_memory(...);
 ```
-
-### Temporary Memory
-
-Memory released before an API returns uses `resources.get_temporary_mr()`. This includes scratch
-buffers, device-view metadata, device scalars, Thrust algorithm storage, and the output of a nested
-API call that the outer API consumes as an intermediate. Code names the appropriate accessor
-explicitly instead of consulting `cudf::get_current_device_resource_ref()`.
 
 Allocation role is caller-relative. If `foo` calls `bar` and consumes `bar`'s result internally,
 then both roles passed to `bar` use `foo`'s temporary resource. If `bar`'s result becomes part of
