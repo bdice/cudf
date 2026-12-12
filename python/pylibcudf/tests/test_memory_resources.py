@@ -65,6 +65,28 @@ def test_output_and_temporary_resources(stats_mrs):
     assert temporary.allocation_counts.current_bytes == 0
 
 
+def test_read_json_from_string_column_joins_with_temporary(stats_mrs):
+    output, temporary = stats_mrs
+    strings = plc.Column.from_arrow(
+        pa.array(['{"a": 1, "b": "x"}', '{"a": 2, "b": "y"}'])
+    )
+
+    result = plc.io.json.read_json_from_string_column(
+        strings,
+        plc.Scalar.from_arrow(pa.scalar("\n")),
+        plc.Scalar.from_arrow(pa.scalar("")),
+        mr=plc.MemoryResources(output, temporary),
+    )
+
+    assert result.tbl.num_rows() == 2
+    # Only the returned table was allocated from output.
+    assert (
+        output.allocation_counts.peak_bytes
+        == output.allocation_counts.current_bytes
+    )
+    assert temporary.allocation_counts.current_bytes == 0
+
+
 def test_single_resource_is_output(stats_mrs):
     output, _ = stats_mrs
     pa_table = pa.table({"a": pa.array(range(100), type=pa.int64())})

@@ -15,6 +15,8 @@ from pylibcudf.concatenate cimport concatenate
 from pylibcudf.column cimport Column
 from pylibcudf.scalar cimport Scalar
 from pylibcudf.utils cimport _get_memory_resource, _get_memory_resources
+from pylibcudf.utils cimport _as_memory_resources
+from pylibcudf.memory_resources cimport MemoryResources
 from rmm.pylibrmm.memory_resource cimport DeviceMemoryResource
 
 from pylibcudf.io.types cimport SinkInfo, SourceInfo, TableWithMetadata
@@ -871,6 +873,8 @@ cpdef TableWithMetadata read_json_from_string_column(
     cdef Stream _stream = _get_stream(stream)
     cdef cudaStream_t _cs = _stream.view().get()
     mr = _get_memory_resource(mr)
+    cdef DeviceMemoryResource temporary = _as_memory_resources(mr).temporary
+    cdef MemoryResources join_mr = MemoryResources(temporary, temporary)
 
     # Join the string column into a single string
     cdef column_view c_input = input.view()
@@ -881,14 +885,14 @@ cpdef TableWithMetadata read_json_from_string_column(
                 dereference(c_separator),
                 dereference(c_narep),
                 _cs,
-                _get_memory_resources(mr)
+                _get_memory_resources(join_mr)
             )
         )
         c_contents = c_join_string_column.get().release()
 
     # Create a new source from the joined string data
     cdef SourceInfo joined_source = SourceInfo([
-        _from_cuda_device_buffer(move(c_contents.data), _stream, mr)
+        _from_cuda_device_buffer(move(c_contents.data), _stream, join_mr)
     ])
 
     # Create new options using the joined string as source
