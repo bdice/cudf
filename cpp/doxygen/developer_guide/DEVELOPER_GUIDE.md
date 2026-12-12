@@ -245,7 +245,8 @@ std::unique_ptr<table> sort(table_view const& input);
 libcudf allocates all device memory via RMM memory resources (MR) or CUDA MRs. Resource refs
 provide access to either type. Allocating APIs accept `cudf::memory_resources`, which carries
 separate output and temporary `cuda::mr::device_resource_ref`s. See the
-[RMM documentation](https://github.com/rapidsai/rmm/blob/main/README.md) for details.
+[CCCL memory resource documentation](https://nvidia.github.io/cccl/unstable/libcudacxx/extended_api/memory_resource.html)
+and the [RMM documentation](https://github.com/rapidsai/rmm/blob/main/README.md) for details.
 
 ### Current Device Memory Resource
 
