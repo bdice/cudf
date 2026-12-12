@@ -43,6 +43,7 @@ from pylibcudf.libcudf.io.types cimport table_with_metadata
 from pylibcudf.libcudf.types cimport size_type
 from pylibcudf.libcudf.utilities.span cimport device_span, host_span
 from pylibcudf.utils cimport _get_memory_resource, _get_memory_resources, _get_stream
+from pylibcudf.utils cimport _as_memory_resources
 
 from typing import TYPE_CHECKING
 
@@ -689,7 +690,9 @@ cdef class HybridScanMultiFile:
                 spans_vec.push_back(_get_device_span(page))
 
         self._stream = _get_stream(stream)
-        self.mr = _get_memory_resource(mr)
+        # The C++ setup call can free buffers allocated from the previous resources.
+        previous_mr = self.mr
+        self.mr = _as_memory_resources(_get_memory_resource(mr))
         # keep reference to avoid use-after-free of device spans
         self._payload_page_data = page_data
 
@@ -711,6 +714,7 @@ cdef class HybridScanMultiFile:
                 self._stream.view().get(),
                 _get_memory_resources(self.mr)
             )
+        del previous_mr
 
     def materialize_payload_columns_chunk(
         self,

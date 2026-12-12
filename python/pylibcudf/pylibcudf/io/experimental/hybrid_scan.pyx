@@ -42,6 +42,7 @@ from pylibcudf.libcudf.io.types cimport table_with_metadata
 from pylibcudf.libcudf.types cimport size_type
 from pylibcudf.libcudf.utilities.span cimport device_span, host_span
 from pylibcudf.utils cimport _get_memory_resource, _get_memory_resources, _get_stream
+from pylibcudf.utils cimport _as_memory_resources
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -1072,7 +1073,9 @@ cdef class HybridScanReader:
             spans_vec.push_back(_get_device_span(span))
 
         self._stream = _get_stream(stream)
-        self.mr = _get_memory_resource(mr)
+        # The C++ setup call can free buffers allocated from the previous resources.
+        previous_mr = self.mr
+        self.mr = _as_memory_resources(_get_memory_resource(mr))
         # keep references to avoid use-after-free of device spans and filter
         self._filter_chunk_data = column_chunk_data
         self._filter = options._filter
@@ -1092,6 +1095,7 @@ cdef class HybridScanReader:
                 self._stream.view().get(),
                 _get_memory_resources(self.mr)
             )
+        del previous_mr
 
     def materialize_filter_columns_chunk(
         self,
@@ -1166,7 +1170,9 @@ cdef class HybridScanReader:
             spans_vec.push_back(_get_device_span(span))
 
         self._stream = _get_stream(stream)
-        self.mr = _get_memory_resource(mr)
+        # The C++ setup call can free buffers allocated from the previous resources.
+        previous_mr = self.mr
+        self.mr = _as_memory_resources(_get_memory_resource(mr))
         self._payload_chunk_data = column_chunk_data
 
         cdef column_view mask_view = row_mask.view()
@@ -1184,6 +1190,7 @@ cdef class HybridScanReader:
                 self._stream.view().get(),
                 _get_memory_resources(self.mr)
             )
+        del previous_mr
 
     def setup_chunking_for_payload_pages(
         self,
@@ -1235,7 +1242,9 @@ cdef class HybridScanReader:
                 spans_vec.push_back(_get_device_span(page))
 
         self._stream = _get_stream(stream)
-        self.mr = _get_memory_resource(mr)
+        # The C++ setup call can free buffers allocated from the previous resources.
+        previous_mr = self.mr
+        self.mr = _as_memory_resources(_get_memory_resource(mr))
         # Released by materialize_payload_columns_chunk after the last chunk
         self._payload_chunk_data = page_data
 
@@ -1253,6 +1262,7 @@ cdef class HybridScanReader:
                 self._stream.view().get(),
                 _get_memory_resources(self.mr)
             )
+        del previous_mr
 
     def materialize_payload_columns_chunk(
         self,
