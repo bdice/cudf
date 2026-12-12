@@ -759,7 +759,7 @@ use memory resources for device memory allocation with automated lifetime manage
 #### rmm::device_buffer
 Allocates a specified number of bytes of untyped, uninitialized device memory using a
 memory resource. If no `cuda::mr::device_resource_ref` is explicitly provided, it uses
-`cudf::get_current_device_resource_ref()`. Libcudf allocation sites should nevertheless pass the
+`cudf::get_current_device_resource_ref()`. Allocation sites should nevertheless pass the
 appropriate output or temporary accessor explicitly.
 
 `rmm::device_buffer` is movable and copyable on a stream. A copy performs a deep copy of the
