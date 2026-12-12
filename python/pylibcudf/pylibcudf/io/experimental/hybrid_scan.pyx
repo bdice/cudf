@@ -43,6 +43,7 @@ from pylibcudf.libcudf.types cimport size_type
 from pylibcudf.libcudf.utilities.span cimport device_span, host_span
 from pylibcudf.utils cimport _get_memory_resource, _get_memory_resources, _get_stream
 from pylibcudf.utils cimport _as_memory_resources
+from pylibcudf.memory_resources cimport MemoryResources
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -1073,9 +1074,12 @@ cdef class HybridScanReader:
             spans_vec.push_back(_get_device_span(span))
 
         self._stream = _get_stream(stream)
-        # The C++ setup call can free buffers allocated from the previous resources.
-        previous_mr = self.mr
-        self.mr = _as_memory_resources(_get_memory_resource(mr))
+        # Native state can reference self.mr and every attempted resource until a
+        # setup call succeeds.
+        cdef MemoryResources setup_mr = _as_memory_resources(_get_memory_resource(mr))
+        if self._setup_mrs is None:
+            self._setup_mrs = []
+        self._setup_mrs.append(setup_mr)
         # keep references to avoid use-after-free of device spans and filter
         self._filter_chunk_data = column_chunk_data
         self._filter = options._filter
@@ -1093,9 +1097,10 @@ cdef class HybridScanReader:
                 ),
                 options.c_obj,
                 self._stream.view().get(),
-                _get_memory_resources(self.mr)
+                _get_memory_resources(setup_mr)
             )
-        del previous_mr
+        self.mr = setup_mr
+        self._setup_mrs.clear()
 
     def materialize_filter_columns_chunk(
         self,
@@ -1170,9 +1175,12 @@ cdef class HybridScanReader:
             spans_vec.push_back(_get_device_span(span))
 
         self._stream = _get_stream(stream)
-        # The C++ setup call can free buffers allocated from the previous resources.
-        previous_mr = self.mr
-        self.mr = _as_memory_resources(_get_memory_resource(mr))
+        # Native state can reference self.mr and every attempted resource until a
+        # setup call succeeds.
+        cdef MemoryResources setup_mr = _as_memory_resources(_get_memory_resource(mr))
+        if self._setup_mrs is None:
+            self._setup_mrs = []
+        self._setup_mrs.append(setup_mr)
         self._payload_chunk_data = column_chunk_data
 
         cdef column_view mask_view = row_mask.view()
@@ -1188,9 +1196,10 @@ cdef class HybridScanReader:
                 ),
                 options.c_obj,
                 self._stream.view().get(),
-                _get_memory_resources(self.mr)
+                _get_memory_resources(setup_mr)
             )
-        del previous_mr
+        self.mr = setup_mr
+        self._setup_mrs.clear()
 
     def setup_chunking_for_payload_pages(
         self,
@@ -1242,9 +1251,12 @@ cdef class HybridScanReader:
                 spans_vec.push_back(_get_device_span(page))
 
         self._stream = _get_stream(stream)
-        # The C++ setup call can free buffers allocated from the previous resources.
-        previous_mr = self.mr
-        self.mr = _as_memory_resources(_get_memory_resource(mr))
+        # Native state can reference self.mr and every attempted resource until a
+        # setup call succeeds.
+        cdef MemoryResources setup_mr = _as_memory_resources(_get_memory_resource(mr))
+        if self._setup_mrs is None:
+            self._setup_mrs = []
+        self._setup_mrs.append(setup_mr)
         # Released by materialize_payload_columns_chunk after the last chunk
         self._payload_chunk_data = page_data
 
@@ -1260,9 +1272,10 @@ cdef class HybridScanReader:
                 ),
                 options.c_obj,
                 self._stream.view().get(),
-                _get_memory_resources(self.mr)
+                _get_memory_resources(setup_mr)
             )
-        del previous_mr
+        self.mr = setup_mr
+        self._setup_mrs.clear()
 
     def materialize_payload_columns_chunk(
         self,
