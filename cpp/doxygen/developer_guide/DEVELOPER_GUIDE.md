@@ -721,6 +721,13 @@ std::unique_ptr<column> returns_output_memory(
   cuda::stream_ref stream          = cudf::get_default_stream(),
   cudf::memory_resources resources = cudf::get_current_device_resource_ref());
 
+// This API returns a host value but allocates device scratch memory,
+// therefore the API accepts memory_resources and uses only its temporary resource.
+bool computes_with_temporary_memory(
+  ...,
+  cuda::stream_ref stream          = cudf::get_default_stream(),
+  cudf::memory_resources resources = cudf::get_current_device_resource_ref());
+
 // This API does not allocate device memory,
 // therefore a memory_resources parameter is unnecessary.
 void does_not_allocate_device_memory(...);
