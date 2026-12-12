@@ -55,7 +55,7 @@ def test_output_and_temporary_resources(stats_mrs):
     table = plc.Table.from_arrow(pa_table)
     mask = plc.Column.from_arrow(pa_mask)
 
-    result = plc.stream_compaction.apply_boolean_mask(
+    result = plc.stream_compaction.apply_retention_mask(
         table, mask, mr=plc.MemoryResources(output, temporary)
     )
 
@@ -70,7 +70,7 @@ def test_single_resource_is_output(stats_mrs):
     pa_table = pa.table({"a": pa.array(range(100), type=pa.int64())})
     pa_mask = pa.array([i % 2 == 0 for i in range(100)])
 
-    result = plc.stream_compaction.apply_boolean_mask(
+    result = plc.stream_compaction.apply_retention_mask(
         plc.Table.from_arrow(pa_table),
         plc.Column.from_arrow(pa_mask),
         mr=output,
