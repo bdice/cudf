@@ -12,7 +12,8 @@ package ai.rapids.cudf;
  * <p>
  * A null resource means the current device resource at the time of the operation
  * (see {@link Rmm#getCurrentDeviceResource()}). A resource must stay open while any memory it
- * allocated is still in use.
+ * allocated is still in use. Columns returned by an operation that takes a {@link Cuda.Stream} free
+ * their memory on that stream, so the stream must also stay open until those columns are closed.
  */
 public final class MemoryResources {
   /** Allocate both output and temporary memory from the current device resource. */
