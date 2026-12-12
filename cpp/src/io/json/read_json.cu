@@ -490,6 +490,8 @@ std::pair<table_with_metadata, std::optional<table_with_metadata>> read_batch(
   // populated depending on the size of the actual byte range read. The first owning buffer will
   // always be non-empty.
   auto owning_buffers = get_record_range_raw_input(sources, reader_opts, stream, mr.as_temporary());
+  // Two partial tables are always concatenated by the caller, so they are scratch
+  if (owning_buffers.second.has_value()) { mr = mr.as_temporary(); }
 
   // If input JSON buffer has single quotes and option to normalize single quotes is enabled,
   // invoke pre-processing FST
@@ -670,10 +672,12 @@ table_with_metadata read_json_impl(host_span<std::unique_ptr<datasource>> source
     return schema;
   };
 
+  bool is_split_batch = false;
   if (batch_offsets.size() <= 2) {
-    // single batch
-    auto has_inserted =
-      insert_partial_tables(read_batch(sources, batched_reader_opts, stream, mr, diagnostics_out));
+    // single batch: a lone partial table is returned directly, so it uses the output resource
+    auto partial_table_pair = read_batch(sources, batched_reader_opts, stream, mr, diagnostics_out);
+    is_split_batch          = partial_table_pair.second.has_value();
+    auto has_inserted       = insert_partial_tables(std::move(partial_table_pair));
     if (!has_inserted) {
       return table_with_metadata{std::make_unique<table>(std::vector<std::unique_ptr<column>>{}),
                                  {std::vector<column_name_info>{}}};
@@ -714,7 +718,7 @@ table_with_metadata read_json_impl(host_span<std::unique_ptr<datasource>> source
   }
 
   // If a single batch produced a single partial table, then there is no need to concatenate
-  if (batch_offsets.size() <= 2 && partial_tables.size() == 1) {
+  if (batch_offsets.size() <= 2 && !is_split_batch && partial_tables.size() == 1) {
     return std::move(partial_tables[0]);
   }
   auto expects_schema_equality =

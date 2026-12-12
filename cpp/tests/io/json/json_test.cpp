@@ -11,6 +11,7 @@
 #include <cudf_test/cudf_gtest.hpp>
 #include <cudf_test/default_stream.hpp>
 #include <cudf_test/iterator_utilities.hpp>
+#include <cudf_test/memory_resource_utilities.hpp>
 #include <cudf_test/random.hpp>
 #include <cudf_test/table_utilities.hpp>
 #include <cudf_test/testing_main.hpp>
@@ -3680,6 +3681,34 @@ TEST_F(JsonBatchedReaderTest, UTF8StringValues)
 
     CUDF_TEST_EXPECT_TABLES_EQUIVALENT(cudf::table_view{{expected}}, result.tbl->view());
   }
+}
+
+TEST_F(JsonBatchedReaderTest, SplitSingleBatchMemoryResources)
+{
+  // The 25-byte range fits in one 30-byte batch, but completing its third record reads 32 bytes,
+  // so the batch is split into two partial tables that are concatenated into the result.
+  std::string const data = "{\"a\":\"bb\"}\n{\"a\":\"bb\"}\n{\"a\":\"bb\"}\n{\"a\":\"bb\"}\n";
+  this->set_batch_size(30);
+  auto const opts = cudf::io::json_reader_options::builder(
+                      cudf::io::source_info{cudf::host_span<std::byte const>{
+                        reinterpret_cast<std::byte const*>(data.data()), data.size()}})
+                      .lines(true)
+                      .byte_range_offset(0)
+                      .byte_range_size(25)
+                      .build();
+
+  // The current resource is not made to fail because the parser's value tries still use it.
+  auto harness = cudf::test::memory_resource_test_harness{};
+  {
+    auto const result =
+      cudf::io::read_json(opts, cudf::test::get_default_stream(), harness.resources());
+    harness.expect_resource_usage(result.tbl->alloc_size(),
+                                  {cudf::test::output_allocation_expectation::EXACT,
+                                   cudf::test::temporary_allocation_expectation::SOME});
+    CUDF_TEST_EXPECT_COLUMNS_EQUAL(result.tbl->get_column(0),
+                                   cudf::test::strings_column_wrapper{{"bb", "bb", "bb"}});
+  }
+  harness.expect_no_live_allocations();
 }
 
 TEST_F(JsonReaderTest, DeviceReadAsyncThrows)
