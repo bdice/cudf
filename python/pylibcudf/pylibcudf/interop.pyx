@@ -7,6 +7,7 @@ from cpython.pycapsule cimport (
     PyCapsule_New,
     PyCapsule_SetName,
 )
+from cpython.object cimport PyObject
 from libcpp.memory cimport unique_ptr
 from libcpp.utility cimport move
 
@@ -29,6 +30,43 @@ if TYPE_CHECKING:
     from pylibcudf.typing import CudaStreamLike
 from ._interop_helpers import ColumnMetadata
 from cuda.bindings.cyruntime cimport cudaStream_t
+
+
+# Holds a reference to the memory resource until the tensor's deleter runs, which can
+# happen after the capsule is gone once a consumer takes ownership of the tensor.
+cdef extern from * nogil:
+    """
+    #include <dlpack/dlpack.h>
+
+    struct pylibcudf_dlpack_owner_context {
+      void* manager_ctx;
+      void (*deleter)(DLManagedTensor*);
+      PyObject* owner;
+    };
+
+    void pylibcudf_dlpack_owner_deleter(DLManagedTensor* tensor)
+    {
+      auto context        = static_cast<pylibcudf_dlpack_owner_context*>(tensor->manager_ctx);
+      PyObject* owner     = context->owner;
+      tensor->manager_ctx = context->manager_ctx;
+      tensor->deleter     = context->deleter;
+      delete context;
+      tensor->deleter(tensor);
+      if (!Py_IsInitialized()) { return; }
+      PyGILState_STATE state = PyGILState_Ensure();
+      Py_DECREF(owner);
+      PyGILState_Release(state);
+    }
+
+    void pylibcudf_dlpack_keep_alive(DLManagedTensor* tensor, PyObject* owner)
+    {
+      Py_INCREF(owner);
+      tensor->manager_ctx =
+        new pylibcudf_dlpack_owner_context{tensor->manager_ctx, tensor->deleter, owner};
+      tensor->deleter = &pylibcudf_dlpack_owner_deleter;
+    }
+    """
+    void pylibcudf_dlpack_keep_alive(DLManagedTensor* tensor, PyObject* owner) noexcept
 
 
 __all__ = [
@@ -124,6 +162,8 @@ cpdef object to_dlpack(Table input, object stream: CudaStreamLike | None = None,
     c_input = input.view()
     with nogil:
         dlpack_tensor = cpp_to_dlpack(c_input, _cs, _get_memory_resources(mr))
+    if dlpack_tensor is not NULL:
+        pylibcudf_dlpack_keep_alive(dlpack_tensor, <PyObject*>mr)
 
     return PyCapsule_New(
         dlpack_tensor,
