@@ -734,8 +734,11 @@ void does_not_allocate_device_memory(...);
 ```
 
 Allocation role is caller-relative. If `foo` calls `bar` and consumes `bar`'s result internally,
-then both roles passed to `bar` use `foo`'s temporary resource. If `bar`'s result becomes part of
-`foo`'s returned object, pass the full resource pair through instead.
+then both roles passed to `bar` use `foo`'s temporary resource. `resources.as_temporary()` returns a
+`cudf::memory_resources` that uses `resources.get_temporary_mr()` for both output and temporary
+allocations, so pass it to `bar` in that case. If `bar`'s result becomes part of `foo`'s returned
+object, pass `resources` through instead. Thrust execution policies built with
+`cudf::detail::exec_policy_nosync(stream, resources)` allocate from the temporary resource.
 
 ```c++
 std::unique_ptr<column> foo(
@@ -746,10 +749,8 @@ std::unique_ptr<column> foo(
   auto output = make_numeric_column(..., stream, resources.get_output_mr());
   auto scratch = rmm::device_buffer{scratch_size, stream, resources.get_temporary_mr()};
 
-  auto intermediate = bar(
-    ...,
-    stream,
-    cudf::memory_resources{resources.get_temporary_mr(), resources.get_temporary_mr()});
+  auto intermediate = bar(..., stream, resources.as_temporary());
+  thrust::transform(cudf::detail::exec_policy_nosync(stream, resources), ...);
   consume(*intermediate, scratch, output->mutable_view(), stream);
 
   return output;
