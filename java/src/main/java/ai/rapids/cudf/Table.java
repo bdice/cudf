@@ -108,13 +108,13 @@ public final class Table implements AutoCloseable {
    * @param cudfColumns - Array of nativeHandles
    */
   public Table(long[] cudfColumns) {
-    this(cudfColumns, OptionalLong.empty());
+    this(cudfColumns, OptionalLong.empty(), Cuda.DEFAULT_STREAM);
   }
 
-  private Table(long[] cudfColumns, OptionalLong rowCount) {
+  private Table(long[] cudfColumns, OptionalLong rowCount, Cuda.Stream stream) {
     assert cudfColumns != null && (rowCount.isPresent() || cudfColumns.length > 0) :
         "CudfColumns can't be null or empty";
-    this.columns = ColumnVector.getColumnVectorsFromPointers(cudfColumns);
+    this.columns = ColumnVector.getColumnVectorsFromPointers(cudfColumns, stream);
     try {
       long[] views = new long[columns.length];
       for (int i = 0; i < columns.length; i++) {
@@ -142,10 +142,18 @@ public final class Table implements AutoCloseable {
    * @param rowCountAndColumns the row count followed by the nativeHandles of the columns
    */
   static Table fromRowCountAndColumns(long[] rowCountAndColumns) {
+    return fromRowCountAndColumns(rowCountAndColumns, Cuda.DEFAULT_STREAM);
+  }
+
+  /**
+   * Like {@link #fromRowCountAndColumns(long[])}, but checks the columns for non-empty nulls on
+   * {@code stream}, the stream they were produced on.
+   */
+  static Table fromRowCountAndColumns(long[] rowCountAndColumns, Cuda.Stream stream) {
     assert rowCountAndColumns != null && rowCountAndColumns.length > 0 :
         "rowCountAndColumns can't be null or empty";
     long[] cudfColumns = Arrays.copyOfRange(rowCountAndColumns, 1, rowCountAndColumns.length);
-    return new Table(cudfColumns, OptionalLong.of(rowCountAndColumns[0]));
+    return new Table(cudfColumns, OptionalLong.of(rowCountAndColumns[0]), stream);
   }
 
   /**
@@ -2142,7 +2150,7 @@ public final class Table implements AutoCloseable {
     }
     try {
       return fromRowCountAndColumns(concatenate(tableHandles,
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(tables);
       reachabilityFence(stream);
@@ -2418,7 +2426,7 @@ public final class Table implements AutoCloseable {
 
     try {
       return new ColumnVector(sortOrder(nativeHandle, sortKeys, isDescending, areNullsSmallest,
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(this);
       reachabilityFence(stream);
@@ -2467,7 +2475,7 @@ public final class Table implements AutoCloseable {
 
     try {
       return fromRowCountAndColumns(orderBy(nativeHandle, sortKeys, isDescending, areNullsSmallest,
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(this);
       reachabilityFence(stream);
@@ -2641,7 +2649,7 @@ public final class Table implements AutoCloseable {
     assert getRowCount() == 0 || getRowCount() == mask.getRowCount() : "Mask column has incorrect size";
     try {
       return fromRowCountAndColumns(filter(nativeHandle, mask.getNativeView(),
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(this);
       reachabilityFence(mask);
@@ -3079,7 +3087,7 @@ public final class Table implements AutoCloseable {
     boolean checkBounds = outOfBoundsPolicy == OutOfBoundsPolicy.NULLIFY;
     try {
       return fromRowCountAndColumns(gather(nativeHandle, gatherMap.getNativeView(), checkBounds,
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(this);
       reachabilityFence(gatherMap);
@@ -3138,7 +3146,7 @@ public final class Table implements AutoCloseable {
       Cuda.Stream stream, MemoryResources mr) {
     try {
       return fromRowCountAndColumns(scatterTable(nativeHandle, scatterMap.getNativeView(), target.getNativeView(),
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(this);
       reachabilityFence(scatterMap);
@@ -3206,7 +3214,7 @@ public final class Table implements AutoCloseable {
     try {
       return fromRowCountAndColumns(scatterScalars(srcScalarHandles, scatterMap.getNativeView(),
           target.getNativeView(),
-          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()));
+          stream.getStream(), mr.getOutputHandle(), mr.getTemporaryHandle()), stream);
     } finally {
       reachabilityFence(source);
       reachabilityFence(scatterMap);

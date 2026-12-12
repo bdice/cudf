@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.function.Supplier;
 
 import static ai.rapids.cudf.AssertUtils.assertColumnsAreEqual;
@@ -152,6 +153,17 @@ public class MemoryResourcesTest extends CudfTestBase {
       checkColumn(() -> pred.ifElse(t, fs), () -> pred.ifElse(t, fs, stream, mr));
       checkColumn(() -> pred.ifElse(ts, f), () -> pred.ifElse(ts, f, stream, mr));
       checkColumn(() -> pred.ifElse(ts, fs), () -> pred.ifElse(ts, fs, stream, mr));
+    }
+  }
+
+  @Test
+  void testIfElseLists() {
+    HostColumnVector.DataType type =
+        new HostColumnVector.ListType(true, new HostColumnVector.BasicType(true, DType.INT32));
+    try (ColumnVector pred = ColumnVector.fromBooleans(true, false, true);
+         ColumnVector t = ColumnVector.fromLists(type, Arrays.asList(1, 2), null, Arrays.asList(3));
+         ColumnVector f = ColumnVector.fromLists(type, Arrays.asList(4), Arrays.asList(5, 6), null)) {
+      checkColumn(() -> pred.ifElse(t, f), () -> pred.ifElse(t, f, stream, mr));
     }
   }
 
