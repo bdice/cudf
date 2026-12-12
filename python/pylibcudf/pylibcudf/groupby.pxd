@@ -21,6 +21,7 @@ from pylibcudf.libcudf.types cimport null_order, order
 from rmm.pylibrmm.memory_resource cimport DeviceMemoryResource
 
 from .column cimport Column
+from .memory_resources cimport MemoryResources
 from .table cimport Table
 
 
@@ -45,7 +46,7 @@ cdef class GroupBy:
     cdef unique_ptr[vector[null_order]] _null_precedence
     cdef list _temporary_resources
 
-    cdef void _keep_temporary_resource_alive(self, DeviceMemoryResource mr)
+    cdef MemoryResources _keep_temporary_resource_alive(self, DeviceMemoryResource mr)
 
     cpdef tuple[Table, list[Table]] aggregate(
         self, list requests, object stream = *, DeviceMemoryResource mr=*
