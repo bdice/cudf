@@ -101,7 +101,7 @@ All headers in cudf should use `#pragma once` for include guards.
 
 Only use `.cu` and `.cuh` if necessary. A good indicator is the inclusion of `__device__` and other
 symbols that are only recognized by `nvcc`. Another indicator is Thrust algorithm APIs with a device
-execution policy (always `rmm::exec_policy_nosync` in libcudf).
+execution policy (always `cudf::detail::exec_policy_nosync` in libcudf).
 
 ## Code and Documentation Style and Formatting
 
@@ -615,7 +615,7 @@ void external_function(..., cuda::stream_ref stream, cudf::memory_resources mr){
   rmm::device_buffer buff(..., stream, mr.get_output_mr());
   CUDF_CUDA_TRY(cudaMemcpyAsync(...,stream.value()));
   kernel<<<..., stream>>>(...);
-  thrust::algorithm(rmm::exec_policy_nosync(stream), ...);
+  thrust::algorithm(cudf::detail::exec_policy_nosync(stream, mr), ...);
 }
 } // namespace detail
 
@@ -646,9 +646,10 @@ should avoid creating streams (even if it is slightly less efficient). It is a g
 
 ### Thrust Execution Policy
 
-libcudf uses `rmm::exec_policy_nosync(stream)` for all Thrust algorithm calls. This execution policy
-avoids internal stream synchronizations except when required for correctness, such as when an
-algorithm returns a value to the host (e.g., `thrust::reduce`).
+libcudf uses `cudf::detail::exec_policy_nosync(stream, mr)` for all Thrust algorithm calls. This
+execution policy allocates Thrust's temporary storage from `mr.get_temporary_mr()` and avoids
+internal stream synchronizations except when required for correctness, such as when an algorithm
+returns a value to the host (e.g., `thrust::reduce`).
 
 Using `nosync` provides significant performance improvements, particularly for small data sizes
 where synchronization overhead is proportionally larger. Benchmarks have shown speedups of 10-40%
@@ -665,7 +666,8 @@ Notes on `nosync`:
 - Ensure that stream-ordered accesses are considered in the context of RAII. Host objects that could
   go out of scope (whose lifetime could expire before stream-ordered access) may require an explicit
   synchronization before returning or exiting that scope.
-- All new code should use `rmm::exec_policy_nosync(stream)` rather than `rmm::exec_policy(stream)`.
+- All new code should use `cudf::detail::exec_policy_nosync(stream, mr)` rather than
+  `rmm::exec_policy(stream)`.
   If a stream sync is needed, call `stream.synchronize()` explicitly.
 
 ### Device lambdas
@@ -1094,7 +1096,7 @@ Example output iterator usage:
 
 ```c++
 auto result_itr = indexalator_factory::create_output_iterator(indices->mutable_view());
-thrust::lower_bound(rmm::exec_policy_nosync(stream),
+thrust::lower_bound(cudf::detail::exec_policy_nosync(stream, mr),
                     input->begin<Element>(),
                     input->end<Element>(),
                     values->begin<Element>(),
