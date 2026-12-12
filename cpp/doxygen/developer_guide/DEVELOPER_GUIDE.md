@@ -114,7 +114,7 @@ prefixed with an underscore.
 
 ```c++
 template <typename IteratorType>
-void algorithm_function(int x, cuda::stream_ref s, rmm::device_async_resource_ref mr)
+void algorithm_function(int x, cuda::stream_ref s, cudf::memory_resources mr)
 {
   ...
 }
@@ -263,24 +263,7 @@ that enables consumers to specify properties of resources that they expect. Thes
 in the `cuda::mr` namespace of libcu++.
 
 libcudf uses `cuda::mr::device_resource_ref`, a non-owning reference to a memory resource that
-provides stream-ordered allocation of device-accessible memory. It is the same type as
-`rmm::device_async_resource_ref`, so either name can be passed where the other is expected. New
-libcudf code should prefer `cuda::mr::device_resource_ref`. Note that `rmm::device_resource_ref` is a
-different type that refers to a resource with only synchronous allocation.
-
-RMM also provides convenience aliases in `rmm/resource_ref.hpp`:
- - `rmm::device_resource_ref` accepts a memory resource that provides synchronous allocation
-    of device-accessible memory.
- - `rmm::device_async_resource_ref` accepts a memory resource that provides stream-ordered allocation
-    of device-accessible memory.
- - `rmm::host_resource_ref` accepts a memory resource that provides synchronous allocation of host-
-    accessible memory.
- - `rmm::host_async_resource_ref` accepts a memory resource that provides stream-ordered allocation
-    of host-accessible memory.
- - `rmm::host_device_resource_ref` accepts a memory resource that provides synchronous allocation of
-    host- and device-accessible memory.
- - `rmm::host_async_resource_ref` accepts a memory resource that provides stream-ordered allocation
-    of host- and device-accessible memory.
+provides stream-ordered allocation of device-accessible memory.
 
 See the libcu++ [docs on `resource_ref`](https://nvidia.github.io/cccl/libcudacxx/extended_api/memory_resource/resource_ref.html)
 for more information.
@@ -616,27 +599,27 @@ For example:
 ```c++
 // cpp/include/cudf/header.hpp
 void external_function(...,
-  cuda::stream_ref stream      = cudf::get_default_stream(),
-  rmm::device_async_resource_ref mr = cudf::get_current_device_resource_ref());
+  cuda::stream_ref stream   = cudf::get_default_stream(),
+  cudf::memory_resources mr = cudf::get_current_device_resource_ref());
 
 // cpp/include/cudf/detail/header.hpp
 namespace detail{
-void external_function(..., cuda::stream_ref stream, rmm::device_async_resource_ref mr)
+void external_function(..., cuda::stream_ref stream, cudf::memory_resources mr)
 } // namespace detail
 
 // cudf/src/implementation.cpp
 namespace detail{
 // Use the stream parameter in the detail implementation.
-void external_function(..., cuda::stream_ref stream, rmm::device_async_resource_ref mr){
+void external_function(..., cuda::stream_ref stream, cudf::memory_resources mr){
   // Implementation uses the stream with async APIs.
-  rmm::device_buffer buff(..., stream, mr);
+  rmm::device_buffer buff(..., stream, mr.get_output_mr());
   CUDF_CUDA_TRY(cudaMemcpyAsync(...,stream.value()));
   kernel<<<..., stream>>>(...);
   thrust::algorithm(rmm::exec_policy_nosync(stream), ...);
 }
 } // namespace detail
 
-void external_function(..., cuda::stream_ref stream, rmm::device_async_resource_ref mr)
+void external_function(..., cuda::stream_ref stream, cudf::memory_resources mr)
 {
   CUDF_FUNC_RANGE(); // Generates an NVTX range for the lifetime of this function.
   detail::external_function(..., stream, mr);
@@ -775,7 +758,7 @@ use memory resources for device memory allocation with automated lifetime manage
 
 #### rmm::device_buffer
 Allocates a specified number of bytes of untyped, uninitialized device memory using a
-memory resource. If no `rmm::device_async_resource_ref` is explicitly provided, it uses
+memory resource. If no `cuda::mr::device_resource_ref` is explicitly provided, it uses
 `cudf::get_current_device_resource_ref()`. Libcudf allocation sites should nevertheless pass the
 appropriate output or temporary accessor explicitly.
 
