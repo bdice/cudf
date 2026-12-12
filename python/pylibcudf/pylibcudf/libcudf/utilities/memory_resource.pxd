@@ -28,15 +28,15 @@ cdef extern from * nogil:
             rmm::device_async_resource_ref temporary_mr) noexcept
           : mrs(std::in_place, output_mr, temporary_mr) {}
 
-        operator cudf::memory_resources() const noexcept {
+        operator cudf::memory_resources() const {
             return mrs.value();
         }
 
-        rmm::device_async_resource_ref get_output_mr() const noexcept {
+        rmm::device_async_resource_ref get_output_mr() const {
             return mrs.value().get_output_mr();
         }
 
-        rmm::device_async_resource_ref get_temporary_mr() const noexcept {
+        rmm::device_async_resource_ref get_temporary_mr() const {
             return mrs.value().get_temporary_mr();
         }
     };
@@ -48,5 +48,5 @@ cdef extern from * nogil:
             device_async_resource_ref output_mr,
             device_async_resource_ref temporary_mr,
         ) noexcept
-        device_async_resource_ref get_output_mr() noexcept
-        device_async_resource_ref get_temporary_mr() noexcept
+        device_async_resource_ref get_output_mr() except +
+        device_async_resource_ref get_temporary_mr() except +
