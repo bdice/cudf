@@ -1727,12 +1727,25 @@ public class ColumnView implements AutoCloseable, BinaryOperable {
          Cuda.Event event = new Cuda.Event()) {
       event.record(Cuda.DEFAULT_STREAM);
       stream.waitOn(event);
+      ColumnVector result = null;
       try {
-        return binaryOp(BinaryOp.LOG_BASE, baseScalar, getType(), stream, mr);
+        result = binaryOp(BinaryOp.LOG_BASE, baseScalar, getType(), stream, mr);
       } finally {
-        event.record(stream);
-        Cuda.DEFAULT_STREAM.waitOn(event);
+        try {
+          event.record(stream);
+          Cuda.DEFAULT_STREAM.waitOn(event);
+        } catch (Throwable t) {
+          if (result != null) {
+            try {
+              result.close();
+            } catch (Throwable s) {
+              t.addSuppressed(s);
+            }
+          }
+          throw t;
+        }
       }
+      return result;
     }
   }
 
