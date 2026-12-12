@@ -43,6 +43,9 @@ cdef class GroupBy:
     cdef Table _keys
     cdef unique_ptr[vector[order]] _column_order
     cdef unique_ptr[vector[null_order]] _null_precedence
+    cdef list _temporary_resources
+
+    cdef void _keep_temporary_resource_alive(self, DeviceMemoryResource mr)
 
     cpdef tuple[Table, list[Table]] aggregate(
         self, list requests, object stream = *, DeviceMemoryResource mr=*

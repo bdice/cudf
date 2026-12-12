@@ -117,6 +117,13 @@ cdef memory_resources _get_memory_resources(DeviceMemoryResource mr) noexcept no
     return memory_resources(mr.get_mr())
 
 
+# Owns both resources, including the current resource captured as temporary.
+cdef MemoryResources _as_memory_resources(DeviceMemoryResource mr):
+    if type(mr) is MemoryResources:
+        return <MemoryResources>mr
+    return MemoryResources(mr)
+
+
 cpdef void _set_up_kvikio(object nthreads=None):
     cdef optional[uint32_t] c_nthreads = nullopt
     if nthreads is not None:
