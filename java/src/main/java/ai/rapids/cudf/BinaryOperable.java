@@ -1227,7 +1227,7 @@ public interface BinaryOperable {
   }
 
   /**
-   * like notEqualTo but NULL != NULL is TRUE and NULL != not NULL is FALSE
+   * like notEqualTo but NULL != NULL is FALSE and NULL != not NULL is TRUE
    * @deprecated Use
    *     {@link #notEqualToNullAware(BinaryOperable, DType, Cuda.Stream, MemoryResources)}.
    */
@@ -1237,7 +1237,7 @@ public interface BinaryOperable {
   }
 
   /**
-   * like notEqualTo but NULL != NULL is TRUE and NULL != not NULL is FALSE
+   * like notEqualTo but NULL != NULL is FALSE and NULL != not NULL is TRUE
    * @param stream CUDA stream used for device memory operations and kernel launches
    * @param mr device memory resources for the returned column and for temporary allocations
    */
@@ -1247,7 +1247,7 @@ public interface BinaryOperable {
   }
 
   /**
-   * like notEqualTo but NULL != NULL is TRUE and NULL != not NULL is FALSE
+   * like notEqualTo but NULL != NULL is FALSE and NULL != not NULL is TRUE
    * @deprecated Use {@link #notEqualToNullAware(BinaryOperable, Cuda.Stream, MemoryResources)}.
    */
   @Deprecated
@@ -1256,7 +1256,7 @@ public interface BinaryOperable {
   }
 
   /**
-   * like notEqualTo but NULL != NULL is TRUE and NULL != not NULL is FALSE
+   * like notEqualTo but NULL != NULL is FALSE and NULL != not NULL is TRUE
    * @param stream CUDA stream used for device memory operations and kernel launches
    * @param mr device memory resources for the returned column and for temporary allocations
    */
